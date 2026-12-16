@@ -1,0 +1,7 @@
+pybatfish
+fastapi
+uvicorn
+websockets
+prometheus-client
+numpy
+scikit-learn

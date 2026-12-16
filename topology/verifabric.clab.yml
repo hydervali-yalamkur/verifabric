@@ -1,0 +1,41 @@
+name: verifabric
+
+topology:
+  defaults:
+    kind: linux
+    image: quay.io/frrouting/frr:10.2.1
+  nodes:
+    edge-us:
+      binds:
+        - configs/daemons:/etc/frr/daemons
+        - configs/edge-us.conf:/etc/frr/frr.conf
+    core-1:
+      binds:
+        - configs/daemons:/etc/frr/daemons
+        - configs/core-1.conf:/etc/frr/frr.conf
+    core-2:
+      binds:
+        - configs/daemons:/etc/frr/daemons
+        - configs/core-2.conf:/etc/frr/frr.conf
+    core-3:
+      binds:
+        - configs/daemons:/etc/frr/daemons
+        - configs/core-3.conf:/etc/frr/frr.conf
+    core-4:
+      binds:
+        - configs/daemons:/etc/frr/daemons
+        - configs/core-4.conf:/etc/frr/frr.conf
+    edge-eu:
+      binds:
+        - configs/daemons:/etc/frr/daemons
+        - configs/edge-eu.conf:/etc/frr/frr.conf
+
+  links:
+    - endpoints: ["edge-us:eth1", "core-1:eth1"]
+    - endpoints: ["edge-us:eth2", "core-2:eth1"]
+    - endpoints: ["core-1:eth2", "core-3:eth1"]
+    - endpoints: ["core-2:eth2", "core-4:eth1"]
+    - endpoints: ["core-1:eth3", "core-2:eth3"]
+    - endpoints: ["core-3:eth3", "core-4:eth3"]
+    - endpoints: ["core-3:eth2", "edge-eu:eth1"]
+    - endpoints: ["core-4:eth2", "edge-eu:eth2"]

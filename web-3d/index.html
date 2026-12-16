@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VeriFabric — 3D Autonomous Backbone Digital Twin</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --panel: rgba(255, 255, 255, 0.88);
+      --border: #d9e2ec;
+      --text: #102a43;
+      --muted: #627d98;
+      --green: #0f9d58;
+      --blue: #2563eb;
+      --amber: #d97706;
+      --red: #dc2626;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; }
+    body { background: var(--bg); color: var(--text); overflow: hidden; height: 100vh; width: 100vw; }
+    #canvas-container { position: fixed; inset: 0; }
+
+    /* Top Header */
+    .topbar {
+      position: fixed; top: 16px; left: 16px; right: 16px; z-index: 10;
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--panel); backdrop-filter: blur(10px);
+      border: 1px solid var(--border); border-radius: 14px; padding: 12px 20px;
+      box-shadow: 0 4px 20px rgba(16, 42, 67, 0.06);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.3px; }
+    .brand span { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .badge {
+      padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .badge.HEALTHY { background: #dcfce7; color: #166534; }
+    .badge.GRAY_FAILURE { background: #fee2e2; color: #991b1b; }
+    .badge.VERIFYING { background: #fef3c7; color: #92400e; }
+    .badge.HEALED { background: #dbeafe; color: #1e40af; }
+    .badge.ROLLBACK { background: #fae8ff; color: #86198f; }
+
+    /* Left Telemetry Panel */
+    .panel-left {
+      position: fixed; top: 84px; left: 16px; width: 310px; z-index: 10;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .card {
+      background: var(--panel); backdrop-filter: blur(10px);
+      border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px;
+      box-shadow: 0 4px 20px rgba(16, 42, 67, 0.05);
+    }
+    .card-title { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--muted); letter-spacing: 0.6px; margin-bottom: 10px; }
+    .metrics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .metric { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; }
+    .metric-label { font-size: 11px; color: var(--muted); }
+    .metric-val { font-size: 20px; font-weight: 700; margin-top: 2px; }
+    .path-box { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12px; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 10px; border-radius: 8px; color: var(--blue); font-weight: 600; }
+
+    .controls { display: flex; gap: 8px; margin-top: 4px; }
+    button {
+      flex: 1; padding: 10px 12px; border-radius: 10px; border: none;
+      font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s;
+    }
+    .btn-chaos { background: var(--red); color: white; }
+    .btn-chaos:hover { background: #b91c1c; }
+    .btn-reset { background: #e2e8f0; color: var(--text); }
+    .btn-reset:hover { background: #cbd5e1; }
+
+    /* Right Event Log */
+    .panel-right {
+      position: fixed; top: 84px; right: 16px; width: 340px; max-height: calc(100vh - 104px);
+      z-index: 10; display: flex; flex-direction: column;
+    }
+    .log-list { overflow-y: auto; max-height: 380px; display: flex; flex-direction: column; gap: 6px; }
+    .log-item { font-size: 12px; line-height: 1.4; padding: 8px 10px; border-radius: 8px; background: #f8fafc; border-left: 3px solid var(--muted); }
+    .log-item.ALERT, .log-item.CHAOS { border-left-color: var(--red); background: #fef2f2; }
+    .log-item.VERIFY { border-left-color: var(--amber); background: #fffbeb; }
+    .log-item.PASS, .log-item.HEALED { border-left-color: var(--green); background: #f0fdf4; }
+    .log-ts { font-family: monospace; color: var(--muted); font-size: 11px; margin-right: 6px; }
+
+    /* 3D Node Labels */
+    .node-label {
+      position: fixed; pointer-events: none; z-index: 5;
+      background: rgba(255, 255, 255, 0.92); border: 1px solid var(--border);
+      padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700;
+      color: var(--text); transform: translate(-50%, -140%);
+      box-shadow: 0 2px 6px rgba(16, 42, 67, 0.08);
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="labels-layer"></div>
+
+  <div class="topbar">
+    <div class="brand">
+      <h1>VeriFabric</h1>
+      <span>Verification-Gated Autonomous Scale-Across Fabric</span>
+    </div>
+    <div id="status-badge" class="badge HEALTHY">HEALTHY</div>
+  </div>
+
+  <div class="panel-left">
+    <div class="card">
+      <div class="card-title">Live Data-Plane Telemetry</div>
+      <div class="metrics-grid">
+        <div class="metric">
+          <div class="metric-label">US → EU RTT</div>
+          <div id="rtt-val" class="metric-val">0.25 ms</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Packet Loss</div>
+          <div id="loss-val" class="metric-val">0.0%</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Active BGP Forwarding Path</div>
+      <div id="path-val" class="path-box">edge-us → core-1 → core-3 → edge-eu</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Batfish Formal Verification Gate</div>
+      <div id="verif-val" style="font-size: 12px; color: var(--muted); line-height: 1.5;">
+        Awaiting anomaly trigger...
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Chaos Engineering Controls</div>
+      <div class="controls">
+        <button class="btn-chaos" onclick="injectChaos()">Inject Gray Failure</button>
+        <button class="btn-reset" onclick="resetBackbone()">Reset Fabric</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel-right">
+    <div class="card">
+      <div class="card-title">Autonomous Control Plane Log</div>
+      <div id="log-list" class="log-list"></div>
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // Scene setup (Light, soothing aesthetic)
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xf4f7fb);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 8.2, 16.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+
+    // Soft lighting + subtle grid floor
+    scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.6);
+    dirLight.position.set(5, 12, 8);
+    scene.add(dirLight);
+
+    const grid = new THREE.GridHelper(24, 24, 0xcbd5e1, 0xe2e8f0);
+    grid.position.y = -2.2;
+    scene.add(grid);
+
+    // 6-Node 3D Backbone Layout
+    const nodeCoords = {
+      'edge-us': new THREE.Vector3(-5.5, 0.4, 0),
+      'core-1':  new THREE.Vector3(-2.0, 1.4, -2.2),
+      'core-2':  new THREE.Vector3(-2.0, 0.2,  2.2),
+      'core-3':  new THREE.Vector3( 2.0, 1.4, -2.2),
+      'core-4':  new THREE.Vector3( 2.0, 0.2,  2.2),
+      'edge-eu': new THREE.Vector3( 5.5, 0.4, 0),
+    };
+
+    const linkPairs = [
+      ['edge-us', 'core-1'], ['edge-us', 'core-2'],
+      ['core-1', 'core-3'],  ['core-2', 'core-4'],
+      ['core-1', 'core-2'],  ['core-3', 'core-4'],
+      ['core-3', 'edge-eu'], ['core-4', 'edge-eu'],
+    ];
+
+    const nodeMeshes = {};
+    const labelEls = {};
+    const labelsLayer = document.getElementById('labels-layer');
+
+    for (const [name, pos] of Object.entries(nodeCoords)) {
+      const isEdge = name.startsWith('edge');
+      const geo = isEdge ? new THREE.OctahedronGeometry(0.55, 0) : new THREE.BoxGeometry(0.8, 0.55, 0.8);
+      const mat = new THREE.MeshStandardMaterial({
+        color: isEdge ? 0x2563eb : 0x0f766e,
+        roughness: 0.3,
+        metalness: 0.15,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.copy(pos);
+      scene.add(mesh);
+      nodeMeshes[name] = mesh;
+
+      const el = document.createElement('div');
+      el.className = 'node-label';
+      el.textContent = name.toUpperCase();
+      labelsLayer.appendChild(el);
+      labelEls[name] = el;
+    }
+
+    // Links
+    const linkLines = {};
+    for (const [a, b] of linkPairs) {
+      const geo = new THREE.BufferGeometry().setFromPoints([nodeCoords[a], nodeCoords[b]]);
+      const mat = new THREE.LineBasicMaterial({ color: 0x94a3b8, linewidth: 2 });
+      const line = new THREE.Line(geo, mat);
+      scene.add(line);
+      linkLines[`${a}-${b}`] = { line, a, b };
+    }
+
+    // Animated Packets
+    const packets = [];
+    const pktGeo = new THREE.SphereGeometry(0.14, 12, 12);
+    for (let i = 0; i < 6; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: 0x0f9d58 });
+      const p = new THREE.Mesh(pktGeo, mat);
+      scene.add(p);
+      packets.push({ mesh: p, offset: i / 6 });
+    }
+
+    let currentState = {
+      status: 'HEALTHY',
+      active_path: ['edge-us', 'core-1', 'core-3', 'edge-eu'],
+    };
+
+    function updateVisuals(st) {
+      currentState = st;
+      const badge = document.getElementById('status-badge');
+      badge.textContent = st.status.replace('_', ' ');
+      badge.className = `badge ${st.status}`;
+
+      document.getElementById('rtt-val').textContent = `${st.rtt_ms} ms`;
+      document.getElementById('rtt-val').style.color = st.rtt_ms > 15 ? '#dc2626' : '#0f9d58';
+      document.getElementById('loss-val').textContent = `${st.loss_pct}%`;
+      document.getElementById('path-val').textContent = st.active_path.join(' → ');
+
+      if (st.last_verification) {
+        const v = st.last_verification;
+        document.getElementById('verif-val').innerHTML =
+          `<b>Status:</b> ${v.passed ? '✅ PASSED (0 Loops)' : '❌ REJECTED'}<br/>` +
+          `<b>Proof Time:</b> ${v.verification_time_sec}s<br/>` +
+          `<b>BGP Sessions:</b> ${v.bgp_sessions_total - v.bgp_sessions_down}/${v.bgp_sessions_total} UP`;
+      }
+
+      const logList = document.getElementById('log-list');
+      logList.innerHTML = st.events.map(e =>
+        `<div class="log-item ${e.level}"><span class="log-ts">${e.ts}</span><b>[${e.level}]</b> ${e.message}</div>`
+      ).join('');
+
+      // Highlight active path & faulty link
+      const activeEdges = new Set();
+      for (let i = 0; i < st.active_path.length - 1; i++) {
+        activeEdges.add(`${st.active_path[i]}-${st.active_path[i+1]}`);
+        activeEdges.add(`${st.active_path[i+1]}-${st.active_path[i]}`);
+      }
+
+      for (const [key, obj] of Object.entries(linkLines)) {
+        if (key === 'core-1-core-3' && (st.status === 'GRAY_FAILURE' || st.status === 'VERIFYING' || st.healed)) {
+          obj.line.material.color.setHex(0xdc2626);
+        } else if (activeEdges.has(key)) {
+          obj.line.material.color.setHex(st.status === 'HEALED' ? 0x2563eb : 0x0f9d58);
+        } else {
+          obj.line.material.color.setHex(0xcbd5e1);
+        }
+      }
+
+      const pktColor = st.status === 'GRAY_FAILURE' ? 0xdc2626 : (st.status === 'HEALED' ? 0x2563eb : 0x0f9d58);
+      packets.forEach(p => p.mesh.material.color.setHex(pktColor));
+    }
+
+    // WebSocket connection (with automatic Interactive Demo fallback for GitHub Pages)
+    let demoMode = false;
+    let demoState = {
+      status: 'HEALTHY',
+      active_path: ['edge-us', 'core-1', 'core-3', 'edge-eu'],
+      rtt_ms: 0.15,
+      loss_pct: 0.0,
+      healed: false,
+      last_verification: null,
+      events: [{ ts: new Date().toTimeString().slice(0,8), level: 'INFO', message: 'Interactive 3D Demo Mode active (using recorded VeriFabric benchmark timings).' }]
+    };
+
+    function pushDemoEvent(level, message) {
+      demoState.events.unshift({ ts: new Date().toTimeString().slice(0,8), level, message });
+      updateVisuals(demoState);
+    }
+
+    const isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    if (isLocal) {
+      const wsProto = location.protocol === 'https:' ? 'wss' : 'ws';
+      const ws = new WebSocket(`${wsProto}://${location.host}/ws`);
+      ws.onmessage = (evt) => updateVisuals(JSON.parse(evt.data));
+      ws.onerror = () => { demoMode = true; updateVisuals(demoState); };
+    } else {
+      demoMode = true;
+      updateVisuals(demoState);
+    }
+
+    window.injectChaos = () => {
+      if (!demoMode) return fetch('/api/chaos/inject', { method: 'POST' });
+      if (demoState.healed) return;
+      pushDemoEvent('CHAOS', 'Injected gray failure on core-1:eth2 (5% loss, 45ms ±10ms delay).');
+      setTimeout(() => {
+        demoState.status = 'GRAY_FAILURE';
+        demoState.rtt_ms = 50.64;
+        pushDemoEvent('ALERT', 'Gray failure detected: RTT=50.64ms, Loss=0.0% (BGP still UP/UP)');
+      }, 600);
+      setTimeout(() => {
+        demoState.status = 'VERIFYING';
+        pushDemoEvent('VERIFY', 'Generating candidate South-path drain & running Batfish formal proof...');
+      }, 1300);
+      setTimeout(() => {
+        demoState.last_verification = { passed: true, verification_time_sec: 0.62, bgp_sessions_total: 16, bgp_sessions_down: 0 };
+        pushDemoEvent('PASS', 'Batfish PASSED in 0.62s: 0 loops, 16/16 BGP UP. New path: edge-us -> core-2 -> core-4 -> edge-eu');
+      }, 2100);
+      setTimeout(() => {
+        demoState.status = 'HEALED';
+        demoState.healed = true;
+        demoState.active_path = ['edge-us', 'core-2', 'core-4', 'edge-eu'];
+        demoState.rtt_ms = 0.15;
+        pushDemoEvent('HEALED', 'Autonomous reroute complete in 2.77s! RTT restored to 0.15ms.');
+      }, 2800);
+    };
+
+    window.resetBackbone = () => {
+      if (!demoMode) return fetch('/api/chaos/clear', { method: 'POST' });
+      demoState.status = 'HEALTHY';
+      demoState.healed = false;
+      demoState.active_path = ['edge-us', 'core-1', 'core-3', 'edge-eu'];
+      demoState.rtt_ms = 0.15;
+      demoState.loss_pct = 0.0;
+      demoState.last_verification = null;
+      pushDemoEvent('RESET', 'Cleared fault and restored primary North backbone path.');
+    };
+
+    // Animation loop
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+      const path = currentState.active_path;
+
+      // Move packets smoothly along active path
+      if (path && path.length >= 2) {
+        const segs = path.length - 1;
+        const speed = currentState.status === 'GRAY_FAILURE' ? 0.12 : 0.45;
+        packets.forEach(p => {
+          const prog = (t * speed + p.offset) % 1;
+          const scaled = prog * segs;
+          const idx = Math.min(Math.floor(scaled), segs - 1);
+          const localT = scaled - idx;
+          const start = nodeCoords[path[idx]];
+          const end = nodeCoords[path[idx + 1]];
+          if (start && end) p.mesh.position.lerpVectors(start, end, localT);
+        });
+      }
+
+      // Gentle node hover + project 3D labels to 2D
+      for (const [name, mesh] of Object.entries(nodeMeshes)) {
+        mesh.rotation.y = t * 0.4;
+        const v = mesh.position.clone().project(camera);
+        const x = (v.x * 0.5 + 0.5) * window.innerWidth;
+        const y = (-v.y * 0.5 + 0.5) * window.innerHeight;
+        labelEls[name].style.left = `${x}px`;
+        labelEls[name].style.top = `${y}px`;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>

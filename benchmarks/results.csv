@@ -1,0 +1,7 @@
+baseline,trial,pre_rtt_ms,degraded_rtt_ms,post_rtt_ms,verif_sec,total_heal_sec,safety_violations,status
+Standard BGP/BFD,1,0.15,50.05,50.05,0.0,INF,0,UNRECOVERED
+VeriFabric NDT,1,0.15,50.81,0.17,0.76,2.92,0,HEALED
+VeriFabric NDT,2,0.18,47.06,0.13,0.55,2.7,0,HEALED
+VeriFabric NDT,3,0.15,45.84,0.16,0.6,2.75,0,HEALED
+VeriFabric NDT,4,0.16,53.95,0.17,0.6,2.75,0,HEALED
+VeriFabric NDT,5,0.21,45.03,0.14,0.59,2.75,0,HEALED
