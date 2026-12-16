@@ -3,7 +3,7 @@
 **VeriFabric** is a zero-cost, cloud-native **Network Digital Twin (NDT)** that autonomously detects and remediates wide-area backbone **gray failures** in under **3 seconds**—while mathematically proving every routing change is loop-free and safe via **Batfish** before touching live routers.
 
 - **Live Interactive 3D Dashboard:** https://hydervali-yalamkur.github.io/verifabric/ *(Click **Inject Gray Failure** to watch live 3D autonomous healing in your browser)*
-- **Technical Paper:** [docs/paper.md](docs/paper.md)
+- **Technical Paper:** [paper_ieee.tex](paper_ieee.tex)
 
 ---
 
@@ -11,7 +11,7 @@
 
 | Healthy Primary Backbone (North Path: 0.13 ms) | Autonomous Self-Healing Complete (South Path: 0.15 ms in 2.91 s) |
 | :---: | :---: |
-| ![VeriFabric Healthy](docs/assets/dashboard-healthy.png) | ![VeriFabric Healed](docs/assets/dashboard-healed.png) |
+| ![VeriFabric Healthy](dashboard-healthy.png) | ![VeriFabric Healed](dashboard-healed.png) |
 
 ---
 

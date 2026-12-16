@@ -1,0 +1,59 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\title{VeriFabric: Sub-3-Second Verification-Gated Autonomous Remediation for Backbone Gray Failures}
+
+\author{
+\IEEEauthorblockN{Hydervali Yalamkur}
+\IEEEauthorblockA{Independent Research / Systems \& Network Engineering\\
+GitHub: \url{https://github.com/hydervali-yalamkur/verifabric}}
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Modern wide-area and scale-across AI fabrics rely on BGP and BFD to automate hard-failure recovery. However, silent \textit{gray failures}---where links remain \texttt{UP/UP} in the control plane while introducing severe tail-latency spikes or packet drops---evade protocol-level detection and require manual intervention. Conversely, granting automated or AI-driven agents direct write access to production routing tables introduces unacceptable blast-radius risk. We present \textbf{VeriFabric}, an open-source, zero-cost Network Digital Twin (NDT) that closes the autonomous remediation loop using continuous active probing, candidate BGP traffic-engineering synthesis, and formal pre-deployment verification via Batfish. Across reproducible multi-trial fault-injection benchmarks on a 6-node FRRouting eBGP testbed, VeriFabric detects and remediates 50\,ms gray failures in an average of \textbf{2.77\,s} (including a \textbf{0.62\,s} formal proof), restores latency to \textbf{0.15\,ms}, and blocks 100\% of injected faulty configurations prior to production deployment with zero routing loops.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Network Digital Twin, Formal Verification, BGP, Gray Failures, Batfish, Autonomous Networking, Scale-Across Fabrics
+\end{IEEEkeywords}
+
+\section{Introduction}
+As distributed AI workloads span multiple data centers (``scale-across'' architectures), tail-latency stability across inter-region backbones is critical. While hard link cuts trigger sub-second BGP/BFD reconvergence, gray failures degrade application performance silently. Prior approaches either stop at anomaly detection or rely on offline verification pipelines that take minutes per check. VeriFabric integrates lightweight formal verification directly into the real-time autonomous control loop.
+
+\section{System Architecture}
+VeriFabric comprises four decoupled services running over a containerized Containerlab + FRRouting (FRR 10.2.1) eBGP mesh:
+\begin{enumerate}
+    \item \textbf{Emulated Scale-Across Fabric:} Six eBGP routers (\texttt{AS 65001--65104}) forming redundant North (\texttt{edge-us $\rightarrow$ core-1 $\rightarrow$ core-3 $\rightarrow$ edge-eu}) and South (\texttt{edge-us $\rightarrow$ core-2 $\rightarrow$ core-4 $\rightarrow$ edge-eu}) paths with core cross-links.
+    \item \textbf{Active Telemetry \& Anomaly Detector:} Continuous micro-probing streams RTT and packet-loss telemetry over WebSockets to a 3D Three.js observability interface and flags sustained latency/loss deviations.
+    \item \textbf{Formal Verification Gate (Batfish):} Before any routing policy change is applied, candidate FRR configurations are evaluated in Batfish to mathematically verify two invariants: (a) all 16 eBGP sessions remain \texttt{ESTABLISHED}, and (b) end-to-end reachability from \texttt{edge-us} (\texttt{10.0.0.1}) to \texttt{edge-eu} (\texttt{10.0.0.6}) is \texttt{ACCEPTED} and loop-free.
+    \item \textbf{Autonomous Remediator \& Auto-Rollback:} Verified BGP \texttt{local-preference} policies are pushed via \texttt{vtysh} with soft reconfiguration, followed by post-heal latency validation and automatic rollback if recovery criteria fail.
+\end{enumerate}
+
+\section{Experimental Evaluation}
+We evaluate VeriFabric using Linux \texttt{tc netem} to inject repeatable gray failures (5\% packet loss, $45\text{\,ms} \pm 10\text{\,ms}$ delay) on \texttt{core-1:eth2} across three baselines (Table~\ref{tab:benchmarks}).
+
+\begin{table}[htbp]
+\centering
+\caption{VeriFabric Experimental Benchmark Results}
+\label{tab:benchmarks}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Evaluation Track} & \textbf{Degraded} & \textbf{Post-Heal} & \textbf{Proof} & \textbf{Total} \\
+\midrule
+Standard BGP/BFD & 50.05\,ms & 50.05\,ms & N/A & $\infty$ \\
+Faulty Config (Gate) & --- & Blocked & 0.61\,s & N/A \\
+\textbf{VeriFabric (5-Trial Avg)} & \textbf{48.54\,ms} & \textbf{0.15\,ms} & \textbf{0.62\,s} & \textbf{2.77\,s} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Conclusion}
+VeriFabric demonstrates that sub-second formal verification can gate live autonomous BGP remediation on commodity hardware with zero routing loops and zero blast radius. Future work includes kernel-level eBPF/XDP telemetry and power-aware multi-objective routing.
+
+\end{document}
