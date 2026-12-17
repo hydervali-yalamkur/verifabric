@@ -9,7 +9,7 @@
 
 ## 3D Autonomous Control Plane Preview
 
-| Healthy Primary Backbone (North Path: 0.13 ms) | Autonomous Self-Healing Complete (South Path: 0.15 ms in 2.91 s) |
+| Gray-Failure Detection & Verification Log | Autonomous Self-Healing Complete (South Path: 0.15 ms in 2.91 s) |
 | :---: | :---: |
 | ![VeriFabric Healthy](dashboard-healthy.png) | ![VeriFabric Healed](dashboard-healed.png) |
 
